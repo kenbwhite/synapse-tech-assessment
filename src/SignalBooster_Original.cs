@@ -1,3 +1,4 @@
+
 using System;
 using System.IO;
 using System.Net.Http;
@@ -5,10 +6,9 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Text.RegularExpressions;
 using System.Text.Json;
-
 using System.Text.Json.Serialization;
 using Synapse.SignalBoosterExample.Models;
-using System.Text.Json.Nodes;
+using Microsoft.Extensions.Configuration;
 
 namespace Synapse.SignalBoosterExample
 {
@@ -19,20 +19,19 @@ namespace Synapse.SignalBoosterExample
     {
         static int Main(string[] args)
         {
-            // Load configuration from appsettings.json
-            var configPath = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
-            if (!File.Exists(configPath))
-            {
-                Console.WriteLine($"Config file '{configPath}' not found. Exiting.");
-                return 1;
-            }
-            var configJson = File.ReadAllText(configPath);
-            var config = JsonNode.Parse(configJson)!;
+            // Load configuration from appsettings.json using Microsoft.Extensions.Configuration
+            var config = new ConfigurationBuilder()
+                .SetBasePath(AppContext.BaseDirectory)
+                .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
+                .Build();
 
-            var logFile = config["Logging"]?["FilePath"]?.ToString() ?? "signalbooster.log";
-            var dataDir = config["Data"]?["Directory"]?.ToString() ?? "data";
-            var filePattern = config["Data"]?["FilePattern"]?.ToString() ?? "physician_note*.txt";
-            var apiUrl = config["Api"]?["Endpoint"]?.ToString() ?? "https://alert-api.com/DrExtract";
+            var appSettings = new Models.AppSettings();
+            config.Bind(appSettings);
+
+            var logFile = appSettings.Logging.FilePath ?? "signalbooster.log";
+            var dataDir = appSettings.Data.Directory ?? "data";
+            var filePattern = appSettings.Data.FilePattern ?? "physician_note*.txt";
+            var apiUrl = appSettings.Api.Endpoint ?? "https://alert-api.com/DrExtract";
 
             var logger = new SimpleFileLogger("SignalBooster", logFile);
             if (!Directory.Exists(dataDir))
