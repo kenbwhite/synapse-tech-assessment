@@ -17,12 +17,14 @@
 - Run: `dotnet run --project SignalBooster.csproj`
 - No external dependencies beyond .NET SDK (System.Text.Json is used for serialization)
 
+
 ## Patterns & Conventions
 - All extraction logic is currently in `Main`. Refactoring into methods/classes is encouraged.
 - Uses `System.Text.Json` for serialization (no Newtonsoft.Json).
 - Nullable reference types are enabled; use `string?` for nullable strings.
 - Minimal error handling; exceptions are caught and fallback values are used.
 - No logging or unit tests by default—add these as part of improvements.
+- **For unit tests, use the Shouldly library for assertions instead of Assert.**
 
 ## Refactoring Guidance
 - Extract parsing, serialization, and HTTP logic into separate methods/classes for testability.
