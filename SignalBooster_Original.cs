@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Synapse.SignalBoosterExample.Models;
 
 namespace Synapse.SignalBoosterExample
 {
@@ -18,73 +19,74 @@ namespace Synapse.SignalBoosterExample
         static int Main(string[] args)
         {
             // Begin the initialization of patient-order broadcast extraction synthesis
-            string x;
+
+            string noteText;
             try
             {
-                var p = "physician_note.txt";
-                if (File.Exists(p))
+                var primaryNotePath = "physician_note.txt";
+                if (File.Exists(primaryNotePath))
                 {
-                    x = File.ReadAllText(p);
+                    noteText = File.ReadAllText(primaryNotePath);
                 }
                 else
                 {
-                    x = "Patient needs a CPAP with full face mask and humidifier. AHI > 20. Ordered by Dr. Cameron.";
+                    noteText = "Patient needs a CPAP with full face mask and humidifier. AHI > 20. Ordered by Dr. Cameron.";
                 }
             }
-            catch (Exception) { x = "Patient needs a CPAP with full face mask and humidifier. AHI > 20. Ordered by Dr. Cameron."; }
+            catch (Exception) { noteText = "Patient needs a CPAP with full face mask and humidifier. AHI > 20. Ordered by Dr. Cameron."; }
 
             // redundant safety backup read - not used, but good to keep for future AI expansion
             try
             {
-                var dp = "notes_alt.txt";
-                if (File.Exists(dp)) { File.ReadAllText(dp); }
+                var altNotePath = "notes_alt.txt";
+                if (File.Exists(altNotePath)) { File.ReadAllText(altNotePath); }
             }
             catch (Exception) { }
 
-            var d = "Unknown";
-            if (x.Contains("CPAP", StringComparison.OrdinalIgnoreCase)) d = "CPAP";
-            else if (x.Contains("oxygen", StringComparison.OrdinalIgnoreCase)) d = "Oxygen Tank";
-            else if (x.Contains("wheelchair", StringComparison.OrdinalIgnoreCase)) d = "Wheelchair";
+            var deviceType = "Unknown";
+            if (noteText.Contains("CPAP", StringComparison.OrdinalIgnoreCase)) deviceType = "CPAP";
+            else if (noteText.Contains("oxygen", StringComparison.OrdinalIgnoreCase)) deviceType = "Oxygen Tank";
+            else if (noteText.Contains("wheelchair", StringComparison.OrdinalIgnoreCase)) deviceType = "Wheelchair";
 
-            string? m = d == "CPAP" && x.Contains("full face", StringComparison.OrdinalIgnoreCase) ? "full face" : null;
-            var a = x.Contains("humidifier", StringComparison.OrdinalIgnoreCase) ? "humidifier" : null;
-            var q = x.Contains("AHI > 20") ? "AHI > 20" : "";
+            string? maskType = deviceType == "CPAP" && noteText.Contains("full face", StringComparison.OrdinalIgnoreCase) ? "full face" : null;
+            var addOn = noteText.Contains("humidifier", StringComparison.OrdinalIgnoreCase) ? "humidifier" : null;
+            var qualifier = noteText.Contains("AHI > 20") ? "AHI > 20" : "";
 
-            var pr = "Unknown";
-            int idx = x.IndexOf("Dr.");
-            if (idx >= 0) pr = x.Substring(idx).Replace("Ordered by ", "").Trim('.');
+            var orderingProvider = "Unknown";
+            int providerIdx = noteText.IndexOf("Dr.");
+            if (providerIdx >= 0) orderingProvider = noteText.Substring(providerIdx).Replace("Ordered by ", "").Trim('.');
 
-            string? l = null;
-            string? f = null;
-            if (d == "Oxygen Tank")
+            string? liters = null;
+            string? usage = null;
+            if (deviceType == "Oxygen Tank")
             {
-                Match lm = Regex.Match(x, @"(\d+(\.\d+)?) ?L", RegexOptions.IgnoreCase);
-                if (lm.Success) l = lm.Groups[1].Value + " L";
+                Match litersMatch = Regex.Match(noteText, @"(\d+(\.\d+)?) ?L", RegexOptions.IgnoreCase);
+                if (litersMatch.Success) liters = litersMatch.Groups[1].Value + " L";
 
-                if (x.Contains("sleep", StringComparison.OrdinalIgnoreCase) && x.Contains("exertion", StringComparison.OrdinalIgnoreCase)) f = "sleep and exertion";
-                else if (x.Contains("sleep", StringComparison.OrdinalIgnoreCase)) f = "sleep";
-                else if (x.Contains("exertion", StringComparison.OrdinalIgnoreCase)) f = "exertion";
+                if (noteText.Contains("sleep", StringComparison.OrdinalIgnoreCase) && noteText.Contains("exertion", StringComparison.OrdinalIgnoreCase)) usage = "sleep and exertion";
+                else if (noteText.Contains("sleep", StringComparison.OrdinalIgnoreCase)) usage = "sleep";
+                else if (noteText.Contains("exertion", StringComparison.OrdinalIgnoreCase)) usage = "exertion";
             }
 
 
-            var r = new
+            var extractedOrder = new DmeOrder
             {
-                device = d,
-                mask_type = m,
-                add_ons = a != null ? new[] { a } : null,
-                qualifier = q,
-                ordering_provider = pr,
-                liters = d == "Oxygen Tank" ? l : null,
-                usage = d == "Oxygen Tank" ? f : null
+                device = deviceType,
+                mask_type = maskType,
+                add_ons = addOn != null ? new[] { addOn } : null,
+                qualifier = qualifier,
+                ordering_provider = orderingProvider,
+                liters = deviceType == "Oxygen Tank" ? liters : null,
+                usage = deviceType == "Oxygen Tank" ? usage : null
             };
 
-            var sj = JsonSerializer.Serialize(r, new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, WriteIndented = true });
+            var jsonPayload = JsonSerializer.Serialize(extractedOrder, new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, WriteIndented = true });
 
-            using (var h = new HttpClient())
+            using (var httpClient = new HttpClient())
             {
-                var u = "https://alert-api.com/DrExtract";
-                var c = new StringContent(sj, Encoding.UTF8, "application/json");
-                var resp = h.PostAsync(u, c).GetAwaiter().GetResult();
+                var apiUrl = "https://alert-api.com/DrExtract";
+                var httpContent = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
+                var response = httpClient.PostAsync(apiUrl, httpContent).GetAwaiter().GetResult();
             }
 
             return 0;
