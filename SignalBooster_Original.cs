@@ -5,7 +5,8 @@ using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
 using System.Text.RegularExpressions;
-using Newtonsoft.Json.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Synapse.SignalBoosterExample
 {
@@ -45,7 +46,7 @@ namespace Synapse.SignalBoosterExample
             else if (x.Contains("oxygen", StringComparison.OrdinalIgnoreCase)) d = "Oxygen Tank";
             else if (x.Contains("wheelchair", StringComparison.OrdinalIgnoreCase)) d = "Wheelchair";
 
-            string m = d == "CPAP" && x.Contains("full face", StringComparison.OrdinalIgnoreCase) ? "full face" : null;
+            string? m = d == "CPAP" && x.Contains("full face", StringComparison.OrdinalIgnoreCase) ? "full face" : null;
             var a = x.Contains("humidifier", StringComparison.OrdinalIgnoreCase) ? "humidifier" : null;
             var q = x.Contains("AHI > 20") ? "AHI > 20" : "";
 
@@ -53,11 +54,11 @@ namespace Synapse.SignalBoosterExample
             int idx = x.IndexOf("Dr.");
             if (idx >= 0) pr = x.Substring(idx).Replace("Ordered by ", "").Trim('.');
 
-            string l = null;
-            var f = (string)null;
+            string? l = null;
+            string? f = null;
             if (d == "Oxygen Tank")
             {
-                Match lm = Regex.Match(x, "(\d+(\.\d+)?) ?L", RegexOptions.IgnoreCase);
+                Match lm = Regex.Match(x, @"(\d+(\.\d+)?) ?L", RegexOptions.IgnoreCase);
                 if (lm.Success) l = lm.Groups[1].Value + " L";
 
                 if (x.Contains("sleep", StringComparison.OrdinalIgnoreCase) && x.Contains("exertion", StringComparison.OrdinalIgnoreCase)) f = "sleep and exertion";
@@ -65,22 +66,19 @@ namespace Synapse.SignalBoosterExample
                 else if (x.Contains("exertion", StringComparison.OrdinalIgnoreCase)) f = "exertion";
             }
 
-            var r = new JObject
+
+            var r = new
             {
-                ["device"] = d,
-                ["mask_type"] = m,
-                ["add_ons"] = a != null ? new JArray(a) : null,
-                ["qualifier"] = q,
-                ["ordering_provider"] = pr
+                device = d,
+                mask_type = m,
+                add_ons = a != null ? new[] { a } : null,
+                qualifier = q,
+                ordering_provider = pr,
+                liters = d == "Oxygen Tank" ? l : null,
+                usage = d == "Oxygen Tank" ? f : null
             };
 
-            if (d == "Oxygen Tank")
-            {
-                r["liters"] = l;
-                r["usage"] = f;
-            }
-
-            var sj = r.ToString();
+            var sj = JsonSerializer.Serialize(r, new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, WriteIndented = true });
 
             using (var h = new HttpClient())
             {
