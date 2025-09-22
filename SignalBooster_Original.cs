@@ -1,4 +1,3 @@
-
 using System;
 using System.IO;
 using System.Net.Http;
@@ -8,7 +7,6 @@ using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Synapse.SignalBoosterExample.Models;
-
 namespace Synapse.SignalBoosterExample
 {
     /// <summary>
