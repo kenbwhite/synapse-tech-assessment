@@ -24,7 +24,7 @@
 - Nullable reference types are enabled; use `string?` for nullable strings.
 - Minimal error handling; exceptions are caught and fallback values are used.
 - No logging or unit tests by default—add these as part of improvements.
-- **For unit tests, use the Shouldly library for assertions instead of Assert.**
+- **For unit tests, use MSTest as the test framework and Shouldly for assertions instead of Assert. Do not use xUnit.**
 
 ## Refactoring Guidance
 - Extract parsing, serialization, and HTTP logic into separate methods/classes for testability.

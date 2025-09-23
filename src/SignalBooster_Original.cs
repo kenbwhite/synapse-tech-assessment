@@ -1,5 +1,7 @@
 
 using System;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using System.IO;
 using System.Net.Http;
 using System.Text;
@@ -34,43 +36,41 @@ namespace Synapse.SignalBoosterExample
             var filePattern = appSettings.Data.FilePattern ?? "physician_note*.txt";
             var apiUrl = appSettings.Api.Endpoint ?? "https://alert-api.com/DrExtract";
 
-            var logger = new SimpleFileLogger("SignalBooster", logFile);
+            var loggerFactory = LoggerFactory.Create(builder =>
+            {
+                builder.AddProvider(new SimpleFileLoggerProvider(logFile));
+            });
+            var logger = loggerFactory.CreateLogger("SignalBooster");
+
             if (!Directory.Exists(dataDir))
             {
-                logger.Log(LogLevel.Error, new EventId(1, "DirMissing"), $"Data directory '{dataDir}' not found. Exiting.", null, (s, e) => s);
+                logger.LogError($"Data directory '{dataDir}' not found. Exiting.");
                 return 1;
             }
+
+
+            var serviceCollection = new ServiceCollection();
+            serviceCollection.AddSingleton<ILoggerFactory>(loggerFactory);
+            serviceCollection.AddSingleton(typeof(ILogger<>), typeof(Logger<>));
+            serviceCollection.AddSingleton<Services.IDmeOrderExtractor, Services.DmeOrderExtractor>();
+            serviceCollection.AddSingleton<Services.IDmeOrderSerializer, Services.DmeOrderJsonSerializer>();
+            serviceCollection.AddSingleton<Services.IApiClient, Services.ApiClient>();
+            serviceCollection.AddSingleton<Services.IOrderProcessingService, Services.OrderProcessingService>();
+
+            var serviceProvider = serviceCollection.BuildServiceProvider();
+            var orderProcessingService = serviceProvider.GetRequiredService<Services.IOrderProcessingService>();
+            var loggerFromDi = serviceProvider.GetRequiredService<ILogger<Program>>();
 
             var noteFiles = Directory.GetFiles(dataDir, filePattern);
             if (noteFiles.Length == 0)
             {
-                logger.Log(LogLevel.Error, new EventId(2, "NoNotes"), $"No {filePattern} files found in '{dataDir}'. Exiting.", null, (s, e) => s);
+                loggerFromDi.LogError($"No {filePattern} files found in '{dataDir}'. Exiting.");
                 return 1;
             }
 
             foreach (var noteFile in noteFiles)
             {
-                var fileNoteReader = new Services.FileNoteReader(noteFile);
-                string noteText = fileNoteReader.ReadNote();
-                logger.Log(LogLevel.Information, new EventId(3, "Processing"), $"Processing note file: {noteFile}", null, (s, e) => s);
-
-                var extractor = new Services.DmeOrderExtractor();
-                var extractedOrder = extractor.Extract(noteText);
-
-                var serializer = new Services.DmeOrderJsonSerializer();
-                var jsonPayload = serializer.Serialize(extractedOrder);
-
-                var apiClient = new Services.ApiClient();
-                try
-                {
-                    apiClient.PostOrderAsync(apiUrl, jsonPayload).GetAwaiter().GetResult();
-                    logger.Log(LogLevel.Information, new EventId(4, "ApiSuccess"), $"Successfully posted order for file: {noteFile}", null, (s, e) => s);
-                }
-                catch (Exception ex)
-                {
-                    logger.Log(LogLevel.Error, new EventId(5, "ApiFailure"), $"Failed to post order for file: {noteFile}. Error: {ex.Message}", null, (s, e) => s);
-                    // Optionally continue to next file, or break/return if you want to stop on error
-                }
+                orderProcessingService.ProcessOrderAsync(noteFile, apiUrl).GetAwaiter().GetResult();
             }
 
             return 0;
