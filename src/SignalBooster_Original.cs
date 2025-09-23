@@ -49,44 +49,12 @@ namespace Synapse.SignalBoosterExample
 
             foreach (var noteFile in noteFiles)
             {
-                string noteText = File.ReadAllText(noteFile);
+                var fileNoteReader = new Services.FileNoteReader(noteFile);
+                string noteText = fileNoteReader.ReadNote();
                 logger.Log(Microsoft.Extensions.Logging.LogLevel.Information, new Microsoft.Extensions.Logging.EventId(3, "Processing"), $"Processing note file: {noteFile}", null, (s, e) => s);
 
-                var deviceType = "Unknown";
-                if (noteText.Contains("CPAP", StringComparison.OrdinalIgnoreCase)) deviceType = "CPAP";
-                else if (noteText.Contains("oxygen", StringComparison.OrdinalIgnoreCase)) deviceType = "Oxygen Tank";
-                else if (noteText.Contains("wheelchair", StringComparison.OrdinalIgnoreCase)) deviceType = "Wheelchair";
-
-                string? maskType = deviceType == "CPAP" && noteText.Contains("full face", StringComparison.OrdinalIgnoreCase) ? "full face" : null;
-                var addOn = noteText.Contains("humidifier", StringComparison.OrdinalIgnoreCase) ? "humidifier" : null;
-                var qualifier = noteText.Contains("AHI > 20") ? "AHI > 20" : "";
-
-                var orderingProvider = "Unknown";
-                int providerIdx = noteText.IndexOf("Dr.");
-                if (providerIdx >= 0) orderingProvider = noteText.Substring(providerIdx).Replace("Ordered by ", "").Trim('.');
-
-                string? liters = null;
-                string? usage = null;
-                if (deviceType == "Oxygen Tank")
-                {
-                    Match litersMatch = Regex.Match(noteText, @"(\d+(\.\d+)?) ?L", RegexOptions.IgnoreCase);
-                    if (litersMatch.Success) liters = litersMatch.Groups[1].Value + " L";
-
-                    if (noteText.Contains("sleep", StringComparison.OrdinalIgnoreCase) && noteText.Contains("exertion", StringComparison.OrdinalIgnoreCase)) usage = "sleep and exertion";
-                    else if (noteText.Contains("sleep", StringComparison.OrdinalIgnoreCase)) usage = "sleep";
-                    else if (noteText.Contains("exertion", StringComparison.OrdinalIgnoreCase)) usage = "exertion";
-                }
-
-                var extractedOrder = new DmeOrder
-                {
-                    device = deviceType,
-                    mask_type = maskType,
-                    add_ons = addOn != null ? new[] { addOn } : null,
-                    qualifier = qualifier,
-                    ordering_provider = orderingProvider,
-                    liters = deviceType == "Oxygen Tank" ? liters : null,
-                    usage = deviceType == "Oxygen Tank" ? usage : null
-                };
+                var extractor = new Services.DmeOrderExtractor();
+                var extractedOrder = extractor.Extract(noteText);
 
                 var jsonPayload = JsonSerializer.Serialize(extractedOrder, new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, WriteIndented = true });
 

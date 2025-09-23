@@ -1,15 +1,30 @@
 using System;
 
+using System.Text.Json.Serialization;
+
 namespace Synapse.SignalBoosterExample.Models
 {
     public class DmeOrder
     {
-        public string device { get; set; } = string.Empty;
-        public string? mask_type { get; set; }
-        public string[]? add_ons { get; set; }
-        public string? qualifier { get; set; }
-        public string ordering_provider { get; set; } = string.Empty;
-        public string? liters { get; set; }
-        public string? usage { get; set; }
+        [JsonPropertyName("deviceType")]
+        public string? DeviceType { get; set; }
+
+        [JsonPropertyName("mask")]
+        public string? Mask { get; set; }
+
+
+    [JsonPropertyName("addOns")]
+    public string[]? AddOns { get; set; }
+    [JsonPropertyName("liters")]
+    public string? Liters { get; set; }
+
+    [JsonPropertyName("usage")]
+    public string? Usage { get; set; }
+
+        [JsonPropertyName("qualifier")]
+        public string? Qualifier { get; set; }
+
+        [JsonPropertyName("provider")]
+        public string? Provider { get; set; }
     }
 }
