@@ -59,11 +59,8 @@ namespace Synapse.SignalBoosterExample
                 var serializer = new Services.DmeOrderJsonSerializer();
                 var jsonPayload = serializer.Serialize(extractedOrder);
 
-                using (var httpClient = new HttpClient())
-                {
-                    var httpContent = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
-                    var response = httpClient.PostAsync(apiUrl, httpContent).GetAwaiter().GetResult();
-                }
+                var apiClient = new Services.ApiClient();
+                apiClient.PostOrderAsync(apiUrl, jsonPayload).GetAwaiter().GetResult();
             }
 
             return 0;
