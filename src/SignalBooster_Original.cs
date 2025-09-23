@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Synapse.SignalBoosterExample.Models;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace Synapse.SignalBoosterExample
 {
@@ -36,14 +37,14 @@ namespace Synapse.SignalBoosterExample
             var logger = new SimpleFileLogger("SignalBooster", logFile);
             if (!Directory.Exists(dataDir))
             {
-                logger.Log(Microsoft.Extensions.Logging.LogLevel.Error, new Microsoft.Extensions.Logging.EventId(1, "DirMissing"), $"Data directory '{dataDir}' not found. Exiting.", null, (s, e) => s);
+                logger.Log(LogLevel.Error, new EventId(1, "DirMissing"), $"Data directory '{dataDir}' not found. Exiting.", null, (s, e) => s);
                 return 1;
             }
 
             var noteFiles = Directory.GetFiles(dataDir, filePattern);
             if (noteFiles.Length == 0)
             {
-                logger.Log(Microsoft.Extensions.Logging.LogLevel.Error, new Microsoft.Extensions.Logging.EventId(2, "NoNotes"), $"No {filePattern} files found in '{dataDir}'. Exiting.", null, (s, e) => s);
+                logger.Log(LogLevel.Error, new EventId(2, "NoNotes"), $"No {filePattern} files found in '{dataDir}'. Exiting.", null, (s, e) => s);
                 return 1;
             }
 
@@ -51,7 +52,7 @@ namespace Synapse.SignalBoosterExample
             {
                 var fileNoteReader = new Services.FileNoteReader(noteFile);
                 string noteText = fileNoteReader.ReadNote();
-                logger.Log(Microsoft.Extensions.Logging.LogLevel.Information, new Microsoft.Extensions.Logging.EventId(3, "Processing"), $"Processing note file: {noteFile}", null, (s, e) => s);
+                logger.Log(LogLevel.Information, new EventId(3, "Processing"), $"Processing note file: {noteFile}", null, (s, e) => s);
 
                 var extractor = new Services.DmeOrderExtractor();
                 var extractedOrder = extractor.Extract(noteText);
@@ -60,7 +61,16 @@ namespace Synapse.SignalBoosterExample
                 var jsonPayload = serializer.Serialize(extractedOrder);
 
                 var apiClient = new Services.ApiClient();
-                apiClient.PostOrderAsync(apiUrl, jsonPayload).GetAwaiter().GetResult();
+                try
+                {
+                    apiClient.PostOrderAsync(apiUrl, jsonPayload).GetAwaiter().GetResult();
+                    logger.Log(LogLevel.Information, new EventId(4, "ApiSuccess"), $"Successfully posted order for file: {noteFile}", null, (s, e) => s);
+                }
+                catch (Exception ex)
+                {
+                    logger.Log(LogLevel.Error, new EventId(5, "ApiFailure"), $"Failed to post order for file: {noteFile}. Error: {ex.Message}", null, (s, e) => s);
+                    // Optionally continue to next file, or break/return if you want to stop on error
+                }
             }
 
             return 0;
