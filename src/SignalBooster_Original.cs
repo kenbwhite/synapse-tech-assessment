@@ -56,7 +56,8 @@ namespace Synapse.SignalBoosterExample
                 var extractor = new Services.DmeOrderExtractor();
                 var extractedOrder = extractor.Extract(noteText);
 
-                var jsonPayload = JsonSerializer.Serialize(extractedOrder, new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, WriteIndented = true });
+                var serializer = new Services.DmeOrderJsonSerializer();
+                var jsonPayload = serializer.Serialize(extractedOrder);
 
                 using (var httpClient = new HttpClient())
                 {
