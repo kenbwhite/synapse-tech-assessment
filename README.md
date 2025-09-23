@@ -43,6 +43,26 @@ Refactor the provided code into something that’s understandable, testable, and
    - Add configurability for file path or API endpoint
    - Support more DME device types or qualifiers
 
+---
+
+## What We Did (Refactor & Modernization Summary)
+
+- Refactored all logic out of `Main` into modular, testable services (file reading, extraction, serialization, API client, processing service)
+- Introduced robust logging and error handling throughout all services
+- Added full dependency injection using Microsoft.Extensions.DependencyInjection
+- Wrote comprehensive unit tests for all core services using MSTest and Shouldly
+- Ensured all configuration is loaded from `appsettings.json`
+- Achieved a clean build and test run with zero warnings
+- Used **VS Code - Insiders Edition** and **GitHub Copilot** for all development and refactoring
+
+### Future Improvements
+- Would migrate this utility to a background job using **Hangfire** to process files asynchronously
+- Would expose an API endpoint to allow uploading/sending files and trigger processing jobs
+- Could further enhance with LLM-based extraction, more input formats, and advanced error handling
+- Would also abstract out the device type so that only Oxygen Tanks would require AddOns and Liters fields, improving model clarity and extensibility
+
+---
+
 📄 README Requirements
 
 Please include a short `README.md` file in your submission with the following:
@@ -51,7 +71,3 @@ Please include a short `README.md` file in your submission with the following:
 - Whether you used any AI development tools (e.g., GitHub Copilot, Cursor, Cody)
 - Any assumptions, limitations, or future improvements
 - Instructions to run the project (if needed)
-
-✅ We encourage the use of AI tools to help you complete this assignment part of what we're evaluating is how you integrate modern development practices.
-
-✅ If you are not a C# developer, we want you to re-write this into the language of your choice then follow the above.
