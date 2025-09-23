@@ -38,7 +38,7 @@ namespace SignalBooster.Tests
             System.IO.File.WriteAllText(noteFilePath, note);
 
             var service = new OrderProcessingService(
-                null, // not used
+                default!, // not used
                 extractorMock.Object,
                 serializerMock.Object,
                 apiClientMock.Object,
@@ -71,7 +71,7 @@ namespace SignalBooster.Tests
             var loggerMock = new Mock<ILogger<OrderProcessingService>>();
 
             var service = new OrderProcessingService(
-                null,
+                default!,
                 extractorMock.Object,
                 serializerMock.Object,
                 apiClientMock.Object,
